@@ -161,6 +161,7 @@ const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 const ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
 const SAVE_KEY = "ipad-chess-v1";
+const AI_DELAY = 3000;
 
 const colorOf = p => p ? (p === p.toUpperCase() ? "w" : "b") : null;
 const typeOf = p => p.toLowerCase();
@@ -430,6 +431,8 @@ const current = () => game.states[game.states.length - 1];
 const isAITurn = () => game.settings.mode === "ai" && current().turn !== game.settings.human && !game.over;
 
 function newGame(settings) {
+  game.gameId = (game.gameId || 0) + 1;
+  game.thinking = false;
   game.settings = Object.assign({}, game.settings, settings || {});
   game.states = [parseFEN(START_FEN)];
   game.moves = [];
@@ -474,12 +477,19 @@ function maybeAI() {
   game.thinking = true;
   render();
   const token = game.states.length;
+  const gameId = game.gameId;
+  const started = Date.now();
   setTimeout(() => {
-    if (token !== game.states.length || !isAITurn()) { game.thinking = false; return; }
+    if (token !== game.states.length || game.gameId !== gameId) return;
+    if (!isAITurn()) { game.thinking = false; return; }
     const m = bestMove(current(), +game.settings.level);
-    game.thinking = false;
-    play(m);
-  }, 350);
+    setTimeout(() => {
+      if (token !== game.states.length || game.gameId !== gameId) return;
+      if (!isAITurn()) { game.thinking = false; return; }
+      game.thinking = false;
+      play(m);
+    }, Math.max(0, AI_DELAY - (Date.now() - started)));
+  }, 100);
 }
 
 function undo() {

@@ -1,4 +1,4 @@
-const CACHE = "ipad-chess-v1";
+const CACHE = "ipad-chess-v2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.png"];
 
 self.addEventListener("install", event => {
