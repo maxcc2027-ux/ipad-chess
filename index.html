@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="国际象棋">
+<meta name="theme-color" content="#F4F1EA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>国际象棋</title>
+<style>
+  :root {
+    --bg: #F4F1EA;
+    --panel: #FFFFFF;
+    --ink: #1F1D1A;
+    --muted: #8A847A;
+    --line: #E4DED2;
+    --light: #EDE3D1;
+    --dark: #B08A64;
+    --accent: #C99A2E;
+    --select: rgba(201, 154, 46, .55);
+    --last: rgba(214, 178, 72, .42);
+    --check: radial-gradient(circle, rgba(214, 60, 48, .85) 0%, rgba(214, 60, 48, .35) 45%, rgba(214, 60, 48, 0) 72%);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .app { height: 100%; display: flex; flex-direction: column; max-width: 1280px; margin: 0 auto; padding: 16px 20px 20px; gap: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: .5px; margin: 0; }
+  h1 small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 10px; letter-spacing: 0; }
+  .actions { display: flex; gap: 8px; }
+  button { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 9px 14px; font-size: 15px; cursor: pointer; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .4; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  main { flex: 1; min-height: 0; display: flex; gap: 20px; align-items: center; justify-content: center; }
+  .board-wrap { --size: min(calc(100vh - 120px), calc(100vw - 400px)); width: var(--size); height: var(--size); flex: none; }
+  .board { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); border-radius: 6px; overflow: hidden; box-shadow: 0 10px 30px rgba(60, 45, 20, .16), 0 0 0 1px rgba(60, 45, 20, .08); }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; }
+  .sq.l { background: var(--light); }
+  .sq.d { background: var(--dark); }
+  .sq.last::before, .sq.sel::before { content: ""; position: absolute; inset: 0; }
+  .sq.last::before { background: var(--last); }
+  .sq.sel::before { background: var(--select); }
+  .sq.check::after { content: ""; position: absolute; inset: 0; background: var(--check); }
+  .coord { position: absolute; font-size: calc(var(--size) / 62); font-weight: 600; pointer-events: none; z-index: 2; }
+  .coord.f { right: 4%; bottom: 2%; }
+  .coord.r { left: 4%; top: 2%; }
+  .sq.l .coord { color: var(--dark); }
+  .sq.d .coord { color: var(--light); }
+  .pc { position: relative; z-index: 3; font-size: calc(var(--size) / 9.6); line-height: 1; pointer-events: none; font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", serif; transform: translateY(-3%); }
+  .pc.w { color: #FBF8F2; -webkit-text-stroke: 1.2px #2A2622; text-shadow: 0 2px 3px rgba(0, 0, 0, .25); }
+  .pc.b { color: #24211E; -webkit-text-stroke: .6px #000; text-shadow: 0 2px 3px rgba(0, 0, 0, .3); }
+  .dot { position: absolute; z-index: 4; width: 30%; height: 30%; border-radius: 50%; background: rgba(40, 30, 15, .26); pointer-events: none; }
+  .ring { position: absolute; z-index: 4; inset: 5%; border-radius: 50%; border: calc(var(--size) / 110) solid rgba(40, 30, 15, .28); pointer-events: none; }
+  aside { width: 340px; flex: none; align-self: stretch; display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: calc(100vh - 110px); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .player { display: flex; align-items: center; gap: 10px; }
+  .player .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #2A2622; flex: none; }
+  .player .name { font-weight: 600; font-size: 15px; }
+  .player .caps { margin-left: auto; font-size: 20px; color: var(--muted); letter-spacing: -2px; font-family: "Apple Symbols", serif; white-space: nowrap; overflow: hidden; }
+  .player .adv { font-size: 13px; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+  .player.turn { box-shadow: inset 3px 0 0 var(--accent); }
+  .status { font-size: 17px; font-weight: 600; }
+  .status .sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 4px; }
+  .moves { flex: 1; min-height: 120px; overflow-y: auto; padding: 8px 10px; }
+  .moves table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .moves td { padding: 5px 6px; }
+  .moves td:first-child { color: var(--muted); width: 36px; }
+  .moves td.cur { background: #F6EBCF; border-radius: 6px; font-weight: 600; }
+  .moves .empty { color: var(--muted); font-size: 14px; padding: 6px; }
+  .thinking { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 8px; animation: pulse 1s infinite; vertical-align: middle; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  .overlay { position: fixed; inset: 0; background: rgba(31, 29, 26, .35); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .overlay.show { display: flex; }
+  .sheet { background: var(--panel); border-radius: 18px; padding: 22px 24px; width: min(420px, 100%); box-shadow: 0 20px 60px rgba(0, 0, 0, .2); }
+  .sheet h2 { margin: 0 0 16px; font-size: 19px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: none; background: transparent; padding: 9px 6px; font-size: 15px; }
+  .seg button.on { background: var(--panel); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
+  .sheet .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+  .promo { display: flex; gap: 10px; justify-content: center; }
+  .promo button { width: 72px; height: 72px; font-size: 52px; line-height: 1; padding: 0; font-family: "Apple Symbols", serif; }
+  .result { text-align: center; }
+  .result p { color: var(--muted); margin: -6px 0 18px; }
+  .result .row { justify-content: center; }
+  .players { display: flex; flex-direction: column; gap: 12px; }
+  @media (max-aspect-ratio: 1/1) {
+    main { flex-direction: column; justify-content: flex-start; }
+    .board-wrap { --size: min(calc(100vw - 40px), calc(100vh - 360px)); }
+    aside { width: var(--size, 100%); width: min(calc(100vw - 40px), calc(100vh - 360px)); max-height: none; flex: 1; }
+    aside .moves { min-height: 60px; }
+    .players { flex-direction: row; gap: 10px; }
+    .players .card { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>国际象棋<small id="modeLabel"></small></h1>
+    <div class="actions">
+      <button id="undoBtn">悔棋</button>
+      <button id="flipBtn">翻转</button>
+      <button id="newBtn" class="primary">新对局</button>
+    </div>
+  </header>
+  <main>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+    <aside>
+      <div class="card status" id="status"></div>
+      <div class="players">
+        <div class="card player" id="pTop"></div>
+        <div class="card player" id="pBottom"></div>
+      </div>
+      <div class="card moves" id="moves"></div>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="newSheet">
+  <div class="sheet">
+    <h2>新对局</h2>
+    <div class="field"><label>对局方式</label><div class="seg" data-key="mode"><button data-v="ai">对战电脑</button><button data-v="pvp">双人同屏</button></div></div>
+    <div class="field" data-ai><label>我执</label><div class="seg" data-key="human"><button data-v="w">白方（先手）</button><button data-v="b">黑方</button></div></div>
+    <div class="field" data-ai><label>电脑难度</label><div class="seg" data-key="level"><button data-v="1">入门</button><button data-v="3">中等</button><button data-v="4">困难</button></div></div>
+    <div class="row"><button id="cancelNew">取消</button><button class="primary" id="startNew">开始</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="promoSheet">
+  <div class="sheet"><h2>兵升变为</h2><div class="promo" id="promoChoices"></div></div>
+</div>
+
+<div class="overlay" id="resultSheet">
+  <div class="sheet result"><h2 id="resultTitle"></h2><p id="resultText"></p>
+    <div class="row"><button id="reviewBtn">查看棋盘</button><button class="primary" id="againBtn">再来一局</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const VS = "\uFE0E";
+const FILES = "abcdefgh";
+const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+const KING = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+const SAVE_KEY = "ipad-chess-v1";
+
+const colorOf = p => p ? (p === p.toUpperCase() ? "w" : "b") : null;
+const typeOf = p => p.toLowerCase();
+const other = c => c === "w" ? "b" : "w";
+const sqName = i => FILES[i & 7] + (8 - (i >> 3));
+const onBoard = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+
+function parseFEN(fen) {
+  const [rows, turn, castle, ep, half, full] = fen.split(" ");
+  const board = [];
+  for (const ch of rows.replace(/\//g, "")) {
+    if (/\d/.test(ch)) for (let k = 0; k < +ch; k++) board.push("");
+    else board.push(ch);
+  }
+  const epIdx = ep === "-" ? -1 : (8 - +ep[1]) * 8 + FILES.indexOf(ep[0]);
+  return { board, turn, castle: castle === "-" ? "" : castle, ep: epIdx, half: +half, full: +full };
+}
+
+function attacked(board, sq, by) {
+  const r = sq >> 3, c = sq & 7;
+  const pr = by === "w" ? r + 1 : r - 1;
+  const pawn = by === "w" ? "P" : "p";
+  for (const dc of [-1, 1]) if (onBoard(pr, c + dc) && board[pr * 8 + c + dc] === pawn) return true;
+  const n = by === "w" ? "N" : "n", k = by === "w" ? "K" : "k";
+  for (const [dr, dc] of KNIGHT) if (onBoard(r + dr, c + dc) && board[(r + dr) * 8 + c + dc] === n) return true;
+  for (const [dr, dc] of KING) if (onBoard(r + dr, c + dc) && board[(r + dr) * 8 + c + dc] === k) return true;
+  const rays = (dirs, types) => {
+    for (const [dr, dc] of dirs) {
+      let rr = r + dr, cc = c + dc;
+      while (onBoard(rr, cc)) {
+        const p = board[rr * 8 + cc];
+        if (p) { if (colorOf(p) === by && types.includes(typeOf(p))) return true; break; }
+        rr += dr; cc += dc;
+      }
+    }
+    return false;
+  };
+  return rays(DIAG, "bq") || rays(ORTHO, "rq");
+}
+
+function pseudoMoves(s) {
+  const { board, turn } = s;
+  const moves = [];
+  const add = (from, to, extra) => moves.push(Object.assign({ from, to, piece: board[from], captured: board[to] || "" }, extra));
+  for (let from = 0; from < 64; from++) {
+    const p = board[from];
+    if (!p || colorOf(p) !== turn) continue;
+    const r = from >> 3, c = from & 7, t = typeOf(p);
+    if (t === "p") {
+      const dir = turn === "w" ? -1 : 1, startRow = turn === "w" ? 6 : 1, lastRow = turn === "w" ? 0 : 7;
+      const push = (to, extra) => {
+        if ((to >> 3) === lastRow) for (const promo of "qrbn") add(from, to, Object.assign({ promo }, extra));
+        else add(from, to, extra);
+      };
+      const one = from + dir * 8;
+      if (onBoard(r + dir, c) && !board[one]) {
+        push(one);
+        const two = from + dir * 16;
+        if (r === startRow && !board[two]) add(from, two, { double: true });
+      }
+      for (const dc of [-1, 1]) {
+        if (!onBoard(r + dir, c + dc)) continue;
+        const to = (r + dir) * 8 + c + dc;
+        if (board[to] && colorOf(board[to]) !== turn) push(to);
+        else if (to === s.ep) add(from, to, { ep: true, captured: turn === "w" ? "p" : "P" });
+      }
+    } else if (t === "n" || t === "k") {
+      for (const [dr, dc] of (t === "n" ? KNIGHT : KING)) {
+        if (!onBoard(r + dr, c + dc)) continue;
+        const to = (r + dr) * 8 + c + dc;
+        if (!board[to] || colorOf(board[to]) !== turn) add(from, to);
+      }
+    } else {
+      const dirs = t === "b" ? DIAG : t === "r" ? ORTHO : DIAG.concat(ORTHO);
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (onBoard(rr, cc)) {
+          const to = rr * 8 + cc;
+          if (board[to]) { if (colorOf(board[to]) !== turn) add(from, to); break; }
+          add(from, to);
+          rr += dr; cc += dc;
+        }
+      }
+    }
+  }
+  const opp = other(turn);
+  if (turn === "w" && board[60] === "K" && !attacked(board, 60, opp)) {
+    if (s.castle.includes("K") && board[63] === "R" && !board[61] && !board[62] && !attacked(board, 61, opp) && !attacked(board, 62, opp)) add(60, 62, { castle: "K" });
+    if (s.castle.includes("Q") && board[56] === "R" && !board[59] && !board[58] && !board[57] && !attacked(board, 59, opp) && !attacked(board, 58, opp)) add(60, 58, { castle: "Q" });
+  }
+  if (turn === "b" && board[4] === "k" && !attacked(board, 4, opp)) {
+    if (s.castle.includes("k") && board[7] === "r" && !board[5] && !board[6] && !attacked(board, 5, opp) && !attacked(board, 6, opp)) add(4, 6, { castle: "k" });
+    if (s.castle.includes("q") && board[0] === "r" && !board[3] && !board[2] && !board[1] && !attacked(board, 3, opp) && !attacked(board, 2, opp)) add(4, 2, { castle: "q" });
+  }
+  return moves;
+}
+
+function applyMove(s, m) {
+  const board = s.board.slice();
+  const white = s.turn === "w";
+  board[m.to] = m.promo ? (white ? m.promo.toUpperCase() : m.promo) : board[m.from];
+  board[m.from] = "";
+  if (m.ep) board[(m.from & ~7) + (m.to & 7)] = "";
+  if (m.castle === "K") { board[61] = "R"; board[63] = ""; }
+  if (m.castle === "Q") { board[59] = "R"; board[56] = ""; }
+  if (m.castle === "k") { board[5] = "r"; board[7] = ""; }
+  if (m.castle === "q") { board[3] = "r"; board[0] = ""; }
+  let castle = s.castle;
+  const strip = chars => { for (const ch of chars) castle = castle.replace(ch, ""); };
+  if (m.piece === "K") strip("KQ");
+  if (m.piece === "k") strip("kq");
+  for (const sq of [m.from, m.to]) {
+    if (sq === 63) strip("K");
+    if (sq === 56) strip("Q");
+    if (sq === 7) strip("k");
+    if (sq === 0) strip("q");
+  }
+  const reset = typeOf(m.piece) === "p" || m.captured;
+  return {
+    board, castle,
+    turn: other(s.turn),
+    ep: m.double ? (m.from + m.to) / 2 : -1,
+    half: reset ? 0 : s.half + 1,
+    full: white ? s.full : s.full + 1
+  };
+}
+
+function inCheck(s, color = s.turn) {
+  const k = s.board.indexOf(color === "w" ? "K" : "k");
+  return k >= 0 && attacked(s.board, k, other(color));
+}
+
+function legalMoves(s) {
+  return pseudoMoves(s).filter(m => !inCheck(applyMove(s, m), s.turn));
+}
+
+function positionKey(s) {
+  return s.board.map(p => p || ".").join("") + s.turn + s.castle + s.ep;
+}
+
+function insufficient(board) {
+  const pieces = board.filter(p => p && typeOf(p) !== "k");
+  if (pieces.length === 0) return true;
+  if (pieces.some(p => "pqr".includes(typeOf(p)))) return false;
+  if (pieces.length === 1) return true;
+  const bishops = [];
+  board.forEach((p, i) => { if (p && typeOf(p) === "b") bishops.push(((i >> 3) + (i & 7)) % 2); });
+  return bishops.length === pieces.length && bishops.every(x => x === bishops[0]);
+}
+
+function toSAN(s, m, legal) {
+  let san;
+  if (m.castle) san = "Kk".includes(m.castle) ? "O-O" : "O-O-O";
+  else {
+    const t = typeOf(m.piece);
+    const capture = m.captured ? "x" : "";
+    if (t === "p") san = (capture ? FILES[m.from & 7] : "") + capture + sqName(m.to) + (m.promo ? "=" + m.promo.toUpperCase() : "");
+    else {
+      const rivals = legal.filter(o => o.to === m.to && o.piece === m.piece && o.from !== m.from);
+      let dis = "";
+      if (rivals.length) {
+        const sameFile = rivals.some(o => (o.from & 7) === (m.from & 7));
+        const sameRank = rivals.some(o => (o.from >> 3) === (m.from >> 3));
+        if (!sameFile) dis = FILES[m.from & 7];
+        else if (!sameRank) dis = String(8 - (m.from >> 3));
+        else dis = sqName(m.from);
+      }
+      san = t.toUpperCase() + dis + capture + sqName(m.to);
+    }
+  }
+  const next = applyMove(s, m);
+  if (inCheck(next)) san += legalMoves(next).length ? "+" : "#";
+  return san;
+}
+
+// ---------- 电脑对手 ----------
+const PST = {
+  p: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0],
+  n: [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50],
+  b: [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20],
+  r: [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
+  q: [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20],
+  k: [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20],
+  kEnd: [-50,-40,-30,-20,-20,-30,-40,-50, -30,-20,-10,0,0,-10,-20,-30, -30,-10,20,30,30,20,-10,-30, -30,-10,30,40,40,30,-10,-30, -30,-10,30,40,40,30,-10,-30, -30,-10,20,30,30,20,-10,-30, -30,-30,0,0,0,0,-30,-30, -50,-30,-30,-30,-30,-30,-30,-50]
+};
+const MATE = 100000;
+
+function evaluate(s) {
+  let score = 0, heavy = 0;
+  for (const p of s.board) if (p && "qr".includes(typeOf(p))) heavy += VALUE[typeOf(p)];
+  const endgame = heavy <= 1400;
+  for (let i = 0; i < 64; i++) {
+    const p = s.board[i];
+    if (!p) continue;
+    const t = typeOf(p), white = colorOf(p) === "w";
+    const idx = white ? i : i ^ 56;
+    const table = t === "k" && endgame ? PST.kEnd : PST[t];
+    const v = VALUE[t] + table[idx];
+    score += white ? v : -v;
+  }
+  return s.turn === "w" ? score : -score;
+}
+
+function orderMoves(moves) {
+  return moves.sort((a, b) => {
+    const sa = (a.captured ? 10 * VALUE[typeOf(a.captured)] - VALUE[typeOf(a.piece)] : 0) + (a.promo ? 800 : 0);
+    const sb = (b.captured ? 10 * VALUE[typeOf(b.captured)] - VALUE[typeOf(b.piece)] : 0) + (b.promo ? 800 : 0);
+    return sb - sa;
+  });
+}
+
+function quiesce(s, alpha, beta, depth) {
+  const stand = evaluate(s);
+  if (stand >= beta) return beta;
+  if (stand > alpha) alpha = stand;
+  if (depth === 0) return alpha;
+  const caps = orderMoves(pseudoMoves(s).filter(m => m.captured || m.promo));
+  for (const m of caps) {
+    const next = applyMove(s, m);
+    if (inCheck(next, s.turn)) continue;
+    const score = -quiesce(next, -beta, -alpha, depth - 1);
+    if (score >= beta) return beta;
+    if (score > alpha) alpha = score;
+  }
+  return alpha;
+}
+
+function negamax(s, depth, alpha, beta, ply) {
+  const moves = orderMoves(legalMoves(s));
+  if (!moves.length) return inCheck(s) ? -MATE + ply : 0;
+  if (s.half >= 100) return 0;
+  if (depth === 0) return quiesce(s, alpha, beta, 4);
+  for (const m of moves) {
+    const score = -negamax(applyMove(s, m), depth - 1, -beta, -alpha, ply + 1);
+    if (score >= beta) return beta;
+    if (score > alpha) alpha = score;
+  }
+  return alpha;
+}
+
+function bestMove(s, level) {
+  const moves = orderMoves(legalMoves(s));
+  const depth = level;
+  const slack = level === 1 ? 90 : level === 3 ? 15 : 0;
+  const scored = [];
+  let alpha = -Infinity;
+  for (const m of moves) {
+    const floor = alpha === -Infinity ? -Infinity : alpha - slack - 1;
+    const score = -negamax(applyMove(s, m), depth - 1, -Infinity, -floor, 1);
+    scored.push({ m, score });
+    if (score > alpha) alpha = score;
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const pool = scored.filter(x => x.score >= scored[0].score - slack);
+  return pool[Math.floor(Math.random() * pool.length)].m;
+}
+
+// ---------- 游戏状态与界面 ----------
+const game = {
+  settings: { mode: "ai", human: "w", level: "3" },
+  states: [], moves: [],
+  selected: -1, orientation: "w", thinking: false, over: null, pendingPromo: null
+};
+
+const $ = id => document.getElementById(id);
+const current = () => game.states[game.states.length - 1];
+const isAITurn = () => game.settings.mode === "ai" && current().turn !== game.settings.human && !game.over;
+
+function newGame(settings) {
+  game.settings = Object.assign({}, game.settings, settings || {});
+  game.states = [parseFEN(START_FEN)];
+  game.moves = [];
+  game.selected = -1;
+  game.over = null;
+  game.orientation = game.settings.mode === "ai" ? game.settings.human : "w";
+  save();
+  render();
+  maybeAI();
+}
+
+function computeOver() {
+  const s = current();
+  const legal = legalMoves(s);
+  const cn = c => c === "w" ? "白方" : "黑方";
+  if (!legal.length) {
+    if (inCheck(s)) return { title: "将死", text: cn(other(s.turn)) + "获胜" };
+    return { title: "和棋", text: "逼和：" + cn(s.turn) + "无棋可走且未被将军" };
+  }
+  if (s.half >= 100) return { title: "和棋", text: "五十回合内无吃子、无兵移动" };
+  if (insufficient(s.board)) return { title: "和棋", text: "双方子力均不足以将死" };
+  const key = positionKey(s);
+  if (game.states.filter(x => positionKey(x) === key).length >= 3) return { title: "和棋", text: "同一局面重复三次" };
+  return null;
+}
+
+function play(m) {
+  const s = current();
+  const san = toSAN(s, m, legalMoves(s));
+  game.states.push(applyMove(s, m));
+  game.moves.push({ from: m.from, to: m.to, promo: m.promo || "", san, captured: m.captured });
+  game.selected = -1;
+  game.over = computeOver();
+  save();
+  render();
+  if (game.over) setTimeout(showResult, 450);
+  else maybeAI();
+}
+
+function maybeAI() {
+  if (!isAITurn()) return;
+  game.thinking = true;
+  render();
+  const token = game.states.length;
+  setTimeout(() => {
+    if (token !== game.states.length || !isAITurn()) { game.thinking = false; return; }
+    const m = bestMove(current(), +game.settings.level);
+    game.thinking = false;
+    play(m);
+  }, 350);
+}
+
+function undo() {
+  if (game.thinking || !game.moves.length) return;
+  let n = 1;
+  if (game.settings.mode === "ai") {
+    n = current().turn === game.settings.human ? 2 : 1;
+    if (game.moves.length < n) n = game.moves.length;
+  }
+  for (let k = 0; k < n; k++) { game.states.pop(); game.moves.pop(); }
+  game.selected = -1;
+  game.over = null;
+  save();
+  render();
+  maybeAI();
+}
+
+function onSquare(sq) {
+  if (game.over || game.thinking || isAITurn()) return;
+  const s = current();
+  const p = s.board[sq];
+  if (game.selected >= 0) {
+    const options = legalMoves(s).filter(m => m.from === game.selected && m.to === sq);
+    if (options.length) {
+      if (options.length > 1) return askPromotion(options);
+      return play(options[0]);
+    }
+  }
+  game.selected = p && colorOf(p) === s.turn && game.selected !== sq ? sq : -1;
+  render();
+}
+
+function askPromotion(options) {
+  const color = current().turn;
+  const box = $("promoChoices");
+  box.innerHTML = "";
+  for (const t of "qrbn") {
+    const b = document.createElement("button");
+    b.innerHTML = `<span class="pc ${color}" style="font-size:52px">${GLYPH[t]}${VS}</span>`;
+    b.onclick = () => { $("promoSheet").classList.remove("show"); play(options.find(m => m.promo === t)); };
+    box.appendChild(b);
+  }
+  $("promoSheet").classList.add("show");
+}
+
+function render() {
+  const s = current();
+  const legal = game.selected >= 0 ? legalMoves(s).filter(m => m.from === game.selected) : [];
+  const last = game.moves[game.moves.length - 1];
+  const checkSq = inCheck(s) ? s.board.indexOf(s.turn === "w" ? "K" : "k") : -1;
+  const boardEl = $("board");
+  boardEl.innerHTML = "";
+  for (let v = 0; v < 64; v++) {
+    const sq = game.orientation === "w" ? v : 63 - v;
+    const r = sq >> 3, c = sq & 7;
+    const el = document.createElement("div");
+    el.className = "sq " + ((r + c) % 2 ? "d" : "l");
+    if (last && (sq === last.from || sq === last.to)) el.classList.add("last");
+    if (sq === game.selected) el.classList.add("sel");
+    if (sq === checkSq) el.classList.add("check");
+    const vr = v >> 3, vc = v & 7;
+    if (vr === 7) el.insertAdjacentHTML("beforeend", `<span class="coord f">${FILES[c]}</span>`);
+    if (vc === 0) el.insertAdjacentHTML("beforeend", `<span class="coord r">${8 - r}</span>`);
+    const p = s.board[sq];
+    if (p) el.insertAdjacentHTML("beforeend", `<span class="pc ${colorOf(p)}">${GLYPH[typeOf(p)]}${VS}</span>`);
+    if (legal.some(m => m.to === sq)) el.insertAdjacentHTML("beforeend", p || legal.some(m => m.to === sq && m.ep) ? `<span class="ring"></span>` : `<span class="dot"></span>`);
+    el.addEventListener("click", () => onSquare(sq));
+    boardEl.appendChild(el);
+  }
+
+  const cn = c => c === "w" ? "白方" : "黑方";
+  const st = $("status");
+  if (game.over) st.innerHTML = `${game.over.title}<span class="sub">${game.over.text}</span>`;
+  else {
+    const who = game.settings.mode === "ai" ? (s.turn === game.settings.human ? "轮到你走" : "电脑思考中") : `轮到${cn(s.turn)}`;
+    st.innerHTML = `${who}${game.thinking ? '<span class="thinking"></span>' : ""}<span class="sub">${inCheck(s) ? cn(s.turn) + "被将军" : "第 " + s.full + " 回合 · " + cn(s.turn) + "走棋"}</span>`;
+  }
+
+  const caps = { w: [], b: [] };
+  for (const m of game.moves) if (m.captured) caps[other(colorOf(m.captured))].push(typeOf(m.captured));
+  let mat = 0;
+  for (const p of s.board) if (p) mat += (colorOf(p) === "w" ? 1 : -1) * VALUE[typeOf(p)];
+  const playerName = c => game.settings.mode === "ai" ? (c === game.settings.human ? "你" : "电脑") + " · " + cn(c) : cn(c);
+  const fill = (el, c) => {
+    const order = "qrbnp";
+    const list = caps[c].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => GLYPH[t] + VS).join("");
+    const adv = c === "w" ? mat : -mat;
+    el.className = "card player" + (s.turn === c && !game.over ? " turn" : "");
+    el.innerHTML = `<span class="swatch" style="background:${c === "w" ? "#FBF8F2" : "#24211E"}"></span><span class="name">${playerName(c)}</span><span class="caps">${list}${adv > 0 ? `<span class="adv">+${Math.round(adv / 100)}</span>` : ""}</span>`;
+  };
+  fill($("pTop"), other(game.orientation));
+  fill($("pBottom"), game.orientation);
+
+  const mv = $("moves");
+  if (!game.moves.length) mv.innerHTML = `<div class="empty">棋谱会显示在这里。点击棋子查看可走位置。</div>`;
+  else {
+    let html = "<table>";
+    for (let k = 0; k < game.moves.length; k += 2) {
+      const curW = k === game.moves.length - 1, curB = k + 1 === game.moves.length - 1;
+      html += `<tr><td>${k / 2 + 1}.</td><td class="${curW ? "cur" : ""}">${game.moves[k].san}</td><td class="${curB ? "cur" : ""}">${game.moves[k + 1] ? game.moves[k + 1].san : ""}</td></tr>`;
+    }
+    mv.innerHTML = html + "</table>";
+    mv.scrollTop = mv.scrollHeight;
+  }
+
+  $("modeLabel").textContent = game.settings.mode === "ai" ? `对战电脑 · ${({ 1: "入门", 2: "中等", 3: "中等", 4: "困难" })[game.settings.level]}` : "双人同屏";
+  $("undoBtn").disabled = !game.moves.length || game.thinking;
+}
+
+function showResult() {
+  if (!game.over) return;
+  $("resultTitle").textContent = game.over.title;
+  $("resultText").textContent = game.over.text;
+  $("resultSheet").classList.add("show");
+}
+
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ settings: game.settings, orientation: game.orientation, moves: game.moves.map(m => [m.from, m.to, m.promo]) }));
+  } catch (e) {}
+}
+
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!data) return false;
+    game.settings = data.settings;
+    game.orientation = data.orientation || "w";
+    game.states = [parseFEN(START_FEN)];
+    game.moves = [];
+    for (const [from, to, promo] of data.moves) {
+      const s = current();
+      const legal = legalMoves(s);
+      const m = legal.find(x => x.from === from && x.to === to && (x.promo || "") === promo);
+      if (!m) break;
+      game.moves.push({ from, to, promo, san: toSAN(s, m, legal), captured: m.captured });
+      game.states.push(applyMove(s, m));
+    }
+    game.over = computeOver();
+    return true;
+  } catch (e) { return false; }
+}
+
+// ---------- 新对局面板 ----------
+let draft = {};
+function syncSheet() {
+  document.querySelectorAll("#newSheet .seg").forEach(seg => {
+    seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", draft[seg.dataset.key] === b.dataset.v));
+  });
+  document.querySelectorAll("#newSheet [data-ai]").forEach(el => el.style.display = draft.mode === "ai" ? "" : "none");
+}
+document.querySelectorAll("#newSheet .seg button").forEach(b => b.addEventListener("click", () => {
+  draft[b.parentElement.dataset.key] = b.dataset.v;
+  syncSheet();
+}));
+$("newBtn").onclick = () => { draft = Object.assign({}, game.settings); syncSheet(); $("newSheet").classList.add("show"); };
+$("cancelNew").onclick = () => $("newSheet").classList.remove("show");
+$("startNew").onclick = () => { $("newSheet").classList.remove("show"); newGame(draft); };
+$("undoBtn").onclick = undo;
+$("flipBtn").onclick = () => { game.orientation = other(game.orientation); save(); render(); };
+$("reviewBtn").onclick = () => $("resultSheet").classList.remove("show");
+$("againBtn").onclick = () => { $("resultSheet").classList.remove("show"); newGame(); };
+
+if (load()) { render(); maybeAI(); } else newGame();
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+window.__chess = { parseFEN, legalMoves, applyMove, bestMove };
+</script>
+</body>
+</html>
